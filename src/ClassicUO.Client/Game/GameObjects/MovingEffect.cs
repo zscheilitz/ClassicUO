@@ -113,7 +113,15 @@ namespace ClassicUO.Game.GameObjects
             }
             else
             {
-                s0 = target;
+                // The remaining delta, not the absolute player-relative target
+                // vector. `s0 = target` added the whole player->target offset on
+                // top of the projectile's current position, teleporting it to
+                // roughly twice that distance and then flying it back in from the
+                // far side -- an arrow that appears to come from the screen edge
+                // rather than from the archer. Fires whenever one update step
+                // covers more than 22px, i.e. whenever the update loop stalls
+                // past 22 / IntervalInMs seconds (~12ms for an arrow at speed 18).
+                s0 = offset;
             }
 
 
