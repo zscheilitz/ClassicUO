@@ -685,6 +685,17 @@ namespace ClassicUO.Game.UI.Gumps
 
         internal void HandlePositionTarget()
         {
+            // A positional target becomes a stock 0x6C, which has no facet field, and
+            // the server builds its LandTarget with map = from.Map. So a click taken
+            // while free view is showing another facet would silently put the target at
+            // the right coordinates on the wrong world. Refuse and say why.
+            if (_map != null && _map.Index != World.MapIndex)
+            {
+                GameActions.Print(World, "That map is showing another facet -- use [god facet to move.");
+
+                return;
+            }
+
             var position = Mouse.Position;
             int x = position.X - X - ParentX;
             int y = position.Y - Y - ParentY;
@@ -2811,6 +2822,42 @@ namespace ClassicUO.Game.UI.Gumps
             batcher.SetBlendState(null);
         }
 
+        /// <summary>
+        /// Hue a god-view marker by the kind of body it is, read from the section
+        /// prefix the server puts on the second line of its property list
+        /// (rtn / eco / rl / fight). Falls back to the stock colour when there is
+        /// nothing to go on.
+        /// </summary>
+        private void GodMarkerColour(uint serial, ref ushort uohue, ref Color color)
+        {
+            if (!World.OPL.TryGetNameAndData(serial, out _, out string data) || string.IsNullOrEmpty(data))
+            {
+                return;
+            }
+
+            if (data.IndexOf("fight vs", StringComparison.Ordinal) >= 0
+                && data.IndexOf("fight vs -", StringComparison.Ordinal) < 0)
+            {
+                uohue = 0x0021;
+                color = Color.OrangeRed;
+            }
+            else if (data.IndexOf("rl ", StringComparison.Ordinal) >= 0)
+            {
+                uohue = 0x0030;
+                color = Color.Magenta;
+            }
+            else if (data.IndexOf("eco ", StringComparison.Ordinal) >= 0)
+            {
+                uohue = 0x0035;
+                color = Color.Gold;
+            }
+            else if (data.IndexOf("rtn ", StringComparison.Ordinal) >= 0)
+            {
+                uohue = 0x0058;
+                color = Color.DeepSkyBlue;
+            }
+        }
+
         private void DrawWMEntity
         (
             UltimaBatcher2D batcher,
@@ -2837,6 +2884,14 @@ namespace ClassicUO.Game.UI.Gumps
             {
                 uohue = 0x0034;
                 color = Color.Yellow;
+            }
+
+            // In god view every marker is a different kind of thing, and a facet of
+            // identical green dots says nothing. The server has already told us what
+            // each one is, in the first token of its property-list data.
+            if (GodView.Active && entity.IsGuild)
+            {
+                GodMarkerColour(entity.Serial, ref uohue, ref color);
             }
 
             if (entity.Map != _map.Index)
@@ -2909,7 +2964,25 @@ namespace ClassicUO.Game.UI.Gumps
 
             if (_showGroupName)
             {
-                string name = entity.Name ?? ResGumps.OutOfRange;
+                string name = entity.Name;
+
+                // Markers for bodies the client does not hold arrive with no name.
+                // In god view the server has pushed a header line for each of them
+                // down the property-list channel, so use that rather than giving the
+                // whole facet the same "<out of range>" label.
+                if (string.IsNullOrEmpty(name) && GodView.Active
+                    && World.OPL.TryGetNameAndData(entity.Serial, out string oplName, out _)
+                    && !string.IsNullOrEmpty(oplName))
+                {
+                    var bar = oplName.IndexOf('|');
+
+                    name = bar > 0 ? oplName.Substring(0, bar).Trim() : oplName;
+                }
+
+                if (string.IsNullOrEmpty(name))
+                {
+                    name = ResGumps.OutOfRange;
+                }
                 Vector2 size = Fonts.Regular.MeasureString(entity.Name ?? name);
 
                 if (rot.X + size.X / 2 > x + Width - 8)
@@ -3044,7 +3117,12 @@ namespace ClassicUO.Game.UI.Gumps
 
         protected override void OnMouseUp(int x, int y, MouseButtonType button)
         {
-            var allowTarget = _allowPositionalTarget && World.TargetManager.IsTargeting && World.TargetManager.TargetingState == CursorTarget.Position;
+            // In god view the server cannot set a client profile option, so the
+            // WorldMapAllowPositionalTarget preference is bypassed rather than required.
+            // Outside god view the option and its context-menu entry behave as before.
+            var allowTarget = (_allowPositionalTarget || GodView.Active)
+                              && World.TargetManager.IsTargeting
+                              && World.TargetManager.TargetingState == CursorTarget.Position;
             if (allowTarget && button == MouseButtonType.Left)
             {
                 HandlePositionTarget();

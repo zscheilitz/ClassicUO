@@ -325,6 +325,10 @@ namespace ClassicUO.Game.Scenes
             // movement timings must not still be in force at the next one's login.
             ShardRules.Reset();
 
+            // Same reasoning for the god-view camera ceiling: it is granted by a view
+            // range this server sent, and must not still be raised at the next login.
+            GodView.Reset();
+
             UIManager.Clear();
             _world.Clear();
             _world.ChatManager.Clear();

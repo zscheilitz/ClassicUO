@@ -2517,6 +2517,11 @@ namespace ClassicUO.Network
         private static void ClientViewRange(World world, ref StackDataReader p)
         {
             world.ClientViewRange = p.ReadUInt8();
+
+            // A range above Constants.MAX_VIEW_RANGE can only have come from a server
+            // that meant it, so it doubles as the staff god-view signal. See
+            // Game/Managers/GodView.cs -- no new packet, no new shard-rule key.
+            GodView.ApplyViewRange(world);
         }
 
         private static void BulletinBoardData(World world, ref StackDataReader p)
@@ -5077,6 +5082,11 @@ namespace ClassicUO.Network
             }
 
             world.OPL.Add(serial, revision, name, data, namecliloc, clilocs);
+
+            // In staff god view the server composes intelligence blocks and pushes
+            // them down this channel addressed to one session. A multi-line block
+            // opens a pane on the mob; a name-only one closes it.
+            GodIntelGump.OnPropertiesReceived(world, serial);
 
             UIManager.GetGump<SpellbookGump>(serial)?.RequestUpdateContents();
 

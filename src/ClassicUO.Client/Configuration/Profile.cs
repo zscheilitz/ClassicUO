@@ -128,6 +128,42 @@ namespace ClassicUO.Configuration
         public int CircleOfTransparencyType { get; set; } // 0 = normal, 1 = like original client
         public int VendorGumpHeight { get; set; } = 60;   //original vendor gump size
         public float DefaultScale { get; set; } = 1.0f;
+
+        /// <summary>
+        /// Zoom ceiling while the server has this session in staff god view.
+        ///
+        /// The chunk loop in GameScene.FillGameObjectList walks a square that grows
+        /// with zoom squared and has no cap: at 1920x1080 the stock 2.5x ceiling loads
+        /// about 841 chunks a frame, 4.0x about 2,025, 6.0x about 4,624 and 8.0x about
+        /// 8,100. 8.0 is roughly 357 tiles of view, which is past what the server will
+        /// send bodies for even at the 255-tile protocol wall -- so the outer ring is
+        /// terrain and world-map markers rather than real mobiles.
+        ///
+        /// Tune it live with the -godzoom client command; frame time is the thing that
+        /// tells you when you have gone too far.
+        /// </summary>
+        public const float DefaultGodMaxZoom = 8.0f;
+
+        public float GodMaxZoom { get; set; } = DefaultGodMaxZoom;
+
+        /// <summary>
+        /// Milliseconds per tile while the server has this session in god view, for
+        /// running; walking is twice it. Must be no faster than the server's
+        /// God.StepDelayMs, or the server defers the surplus packets and the body
+        /// rubber-bands -- the same failure the shard-rules movement entry exists to
+        /// avoid. Both default to 60. Tune live with -godspeed.
+        /// </summary>
+        public const int DefaultGodStepDelay = 60;
+
+        public int GodStepDelay { get; set; } = DefaultGodStepDelay;
+
+        /// <summary>
+        /// Whole-number upscale for the minimap/radar gump. The map texture is still
+        /// generated at the gump art's native resolution and then drawn larger, so
+        /// this costs nothing to render and does not sharpen anything -- it just makes
+        /// a 130px radar legible next to a 4K viewport. Tune live with -minimap.
+        /// </summary>
+        public int MiniMapScale { get; set; } = 1;
         public bool EnableMousewheelScaleZoom { get; set; }
         public bool SaveScaleAfterClose { get; set; }
         public bool RestoreScaleAfterUnpressCtrl { get; set; }

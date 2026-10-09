@@ -1008,7 +1008,11 @@ namespace ClassicUO.Game.Scenes
                 return false;
             }
 
-            if (Keyboard.Ctrl && ProfileManager.CurrentProfile.EnableMousewheelScaleZoom)
+            // EnableMousewheelScaleZoom is off by default, so out of the box there is
+            // no way to zoom at all short of binding a macro. In god view the wide
+            // field is the whole point, so Ctrl+wheel works regardless of the option.
+            // Outside god view the option still governs, exactly as before.
+            if (Keyboard.Ctrl && (ProfileManager.CurrentProfile.EnableMousewheelScaleZoom || GodView.Active))
             {
                 if (up)
                 {
@@ -1369,10 +1373,15 @@ namespace ClassicUO.Game.Scenes
                 return;
             }
 
+            // RestoreScaleAfterUnpressCtrl exists so a momentary Ctrl+wheel peek
+            // springs back. In god view the zoom is the working state, not a peek, so
+            // springing back to DefaultScale would make the wide view impossible to
+            // hold.
             if (
                 ProfileManager.CurrentProfile.EnableMousewheelScaleZoom
                 && ProfileManager.CurrentProfile.RestoreScaleAfterUnpressCtrl
                 && !Keyboard.Ctrl
+                && !GodView.Active
             )
             {
                 Camera.Zoom = ProfileManager.CurrentProfile.DefaultScale;

@@ -398,10 +398,42 @@ namespace ClassicUO.Game.Managers
             return result;
         }
 
+        /// <summary>
+        /// The macros that set World.ClientViewRange locally, clamped to
+        /// Constants.MAX_VIEW_RANGE, without telling the server.
+        /// </summary>
+        private static bool IsViewRangeMacro(MacroType code)
+        {
+            switch (code)
+            {
+                case MacroType.SetUpdateRange:
+                case MacroType.ModifyUpdateRange:
+                case MacroType.IncreaseUpdateRange:
+                case MacroType.DecreaseUpdateRange:
+                case MacroType.MaxUpdateRange:
+                case MacroType.MinUpdateRange:
+                case MacroType.DefaultUpdateRange:
+                    return true;
+            }
+
+            return false;
+        }
+
         private int Process(MacroObject macro)
         {
             if (macro == null)
             {
+                return 0;
+            }
+
+            // In god view the server owns the view range. These macros would clamp it
+            // back to 24 locally and never say so, leaving the client evicting entities
+            // the server is still sending -- a view that silently goes blank past 24
+            // tiles and looks like a server bug. Refuse instead of desynchronising.
+            if (GodView.Active && IsViewRangeMacro(macro.Code))
+            {
+                GameActions.Print(_world, "God view owns the view range -- use [god range on the server.");
+
                 return 0;
             }
 

@@ -305,6 +305,7 @@ namespace ClassicUO.Game.Scenes
             // at all -- and the character list is where the rules now arrive, so that
             // is no longer an obscure path.
             ShardRules.Reset();
+            GodView.Reset();
 
             Log.Trace($"Start login to: {Settings.GlobalSettings.IP},{Settings.GlobalSettings.Port}");
 

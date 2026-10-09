@@ -1,6 +1,7 @@
 ﻿// SPDX-License-Identifier: BSD-2-Clause
 
 using ClassicUO.Assets;
+using ClassicUO.Configuration;
 using ClassicUO.Game.Data;
 using ClassicUO.Game.GameObjects;
 using ClassicUO.Game.Map;
@@ -28,6 +29,18 @@ namespace ClassicUO.Game.UI.Gumps
         private int _lastMap = -1;
         private long _timeMS;
         private bool _useLargeMap;
+        private int _texW, _texH;
+
+        /// <summary>Whole-number upscale, so the texture stays pixel-aligned.</summary>
+        private static int Scale
+        {
+            get
+            {
+                var s = ProfileManager.CurrentProfile?.MiniMapScale ?? 1;
+
+                return s < 1 ? 1 : s > 6 ? 6 : s;
+            }
+        }
         private ushort _x, _y;
         private static readonly uint[][] _blankGumpsPixels = new uint[4][];
 
@@ -74,8 +87,14 @@ namespace ClassicUO.Game.UI.Gumps
                 Array.Copy(_blankGumpsPixels[index], 0, _blankGumpsPixels[index + 2], 0, size);
             }
 
-            Width = gumpInfo.UV.Width;
-            Height = gumpInfo.UV.Height;
+            // The map texture is always generated at the art's native size; Width and
+            // Height are what the control occupies on screen, which may be a multiple
+            // of it. Everything that indexes the texture uses _texW/_texH.
+            _texW = gumpInfo.UV.Width;
+            _texH = gumpInfo.UV.Height;
+
+            Width = _texW * Scale;
+            Height = _texH * Scale;
             CreateMiniMapTexture(gumpInfo.Texture, gumpInfo.UV, true);
         }
 
@@ -139,16 +158,19 @@ namespace ClassicUO.Game.UI.Gumps
                         return false;
                     }
 
-                    batcher.Draw(gumpInfo.Texture, new Vector2(x, y), gumpInfo.UV, hueVector, layerDepth);
+                    var scale = Scale;
+                    var dest = new Rectangle(x, y, _texW * scale, _texH * scale);
+
+                    batcher.Draw(gumpInfo.Texture, dest, gumpInfo.UV, hueVector, layerDepth);
 
                     CreateMiniMapTexture(gumpInfo.Texture, gumpInfo.UV);
 
-                    batcher.Draw(gumpInfo.Texture, new Vector2(x, y), gumpInfo.UV, hueVector, layerDepth);
+                    batcher.Draw(gumpInfo.Texture, dest, gumpInfo.UV, hueVector, layerDepth);
 
                     if (_draw)
                     {
-                        int w = Width >> 1;
-                        int h = Height >> 1;
+                        int w = _texW >> 1;
+                        int h = _texH >> 1;
 
                         Texture2D mobilesTextureDot = SolidColorTextureCache.GetTexture(Color.Red);
 
@@ -165,13 +187,24 @@ namespace ClassicUO.Game.UI.Gumps
                             int gx = xx - yy;
                             int gy = xx + yy;
 
+                            // Clip to the map. There was never a bounds check here,
+                            // which was harmless while the client only ever held
+                            // mobiles within ~24 tiles -- but a server that raises the
+                            // view range (staff god view goes to 255) hands us bodies
+                            // hundreds of tiles out, and their dots were being drawn
+                            // right off the gump and across the rest of the screen.
+                            if (gx < -w || gx >= w || gy < -h || gy >= h)
+                            {
+                                continue;
+                            }
+
                             hueVector = ShaderHueTranslator.GetHueVector(
                                 Notoriety.GetHue(mob.NotorietyFlag)
                             );
 
                             batcher.Draw(
                                 mobilesTextureDot,
-                                new Rectangle(x + w + gx, y + h + gy, 2, 2),
+                                new Rectangle(x + (w + gx) * scale, y + (h + gy) * scale, 2 * scale, 2 * scale),
                                 hueVector,
                                 layerDepth
                             );
@@ -182,7 +215,7 @@ namespace ClassicUO.Game.UI.Gumps
 
                         batcher.Draw(
                             SolidColorTextureCache.GetTexture(Color.White),
-                            new Rectangle(x + w, y + h, 2, 2),
+                            new Rectangle(x + (w * scale), y + (h * scale), 2 * scale, 2 * scale),
                             hueVector,
                             layerDepth
                         );
@@ -229,9 +262,9 @@ namespace ClassicUO.Game.UI.Gumps
                 return;
             }
 
-            int blockOffsetX = Width >> 2;
-            int blockOffsetY = Height >> 2;
-            int gumpCenterX = Width >> 1;
+            int blockOffsetX = _texW >> 2;
+            int blockOffsetY = _texH >> 2;
+            int gumpCenterX = _texW >> 1;
             //int gumpCenterY = Height >> 1;
 
             //0xFF080808 - pixel32
@@ -388,8 +421,8 @@ namespace ClassicUO.Game.UI.Gumps
                                 0x8000 | color,
                                 gx,
                                 gy,
-                                Width,
-                                Height,
+                                _texW,
+                                _texH,
                                 table,
                                 tableSize
                             );
@@ -451,10 +484,17 @@ namespace ClassicUO.Game.UI.Gumps
             x -= Offset.X;
             y -= Offset.Y;
 
-            if (x >= 0 && y >= 0 && x < Width && y < Height)
+            // The hit-test mask is the gump art's own pixels, which are always native
+            // size however large the control is drawn.
+            var scale = Scale;
+
+            x /= scale;
+            y /= scale;
+
+            if (x >= 0 && y >= 0 && x < _texW && y < _texH)
             {
                 int index = (_useLargeMap ? 1 : 0) + 2;
-                int pos = (y * Width) + x;
+                int pos = (y * _texW) + x;
 
                 if (pos < _blankGumpsPixels[index].Length)
                 {
