@@ -61,6 +61,40 @@ namespace ClassicUO.Renderer
 
         public void ZoomOut() => Zoom += ZoomStep;
 
+        /// <summary>
+        /// Widen or narrow the zoom range at runtime. Used by god mode, which raises
+        /// the ceiling while the server has this session in a wide view and puts it
+        /// back afterwards.
+        ///
+        /// Re-clamping Zoom here is the point: MathHelper.Clamp only runs on assignment,
+        /// so a camera left at 4x after the ceiling drops back to 2.5x would keep the
+        /// out-of-range value until something happened to set Zoom again.
+        /// </summary>
+        public void SetZoomLimits(float min, float max, float step)
+        {
+            if (max < min)
+            {
+                max = min;
+            }
+
+            ZoomMin = min;
+            ZoomMax = max;
+            ZoomStep = step <= 0f ? 0.1f : step;
+
+            Zoom = _zoom;
+        }
+
+        /// <summary>
+        /// Where the current zoom sits on the slider, and how many stops it has.
+        ///
+        /// Callers used to compute this inline as count - (ZoomMax - Zoom)/ZoomStep,
+        /// which happens to survive a changed ceiling only because the two truncations
+        /// cancel. Doing it in one place means the coincidence stops mattering.
+        /// </summary>
+        public int ZoomIndex => (int)Math.Round((_zoom - ZoomMin) / ZoomStep);
+
+        public int ZoomIndexCount => (int)Math.Round((ZoomMax - ZoomMin) / ZoomStep);
+
         public Viewport GetViewport() => new Viewport(Bounds.X, Bounds.Y, Bounds.Width, Bounds.Height);
 
         public Vector2 Offset => _lerpOffset;
