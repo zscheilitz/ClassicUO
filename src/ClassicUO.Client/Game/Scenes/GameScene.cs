@@ -320,6 +320,11 @@ namespace ClassicUO.Game.Scenes
 
             _world.CommandManager.UnRegisterAll();
             _world.Weather.Reset();
+
+            // Rules are per-session. This client can connect anywhere, so one shard's
+            // movement timings must not still be in force at the next one's login.
+            ShardRules.Reset();
+
             UIManager.Clear();
             _world.Clear();
             _world.ChatManager.Clear();

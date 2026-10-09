@@ -2487,6 +2487,58 @@ namespace ClassicUO.Network
             writer.Dispose();
         }
 
+        /// <summary>
+        /// 0xF0 sub-id 0x31: tell the shard we understood its rule block.
+        ///
+        /// The magic guards the sub-id -- 0xF0 is a shared channel and another
+        /// assistant could be sitting on 0x31 -- and the protocol byte tells the
+        /// shard what this build can be told, so it can widen the block later without
+        /// breaking clients that have not been rebuilt.
+        /// </summary>
+        public static void Send_ShardHello(this NetClient socket)
+        {
+            const byte ID = 0xF0;
+            const uint MAGIC = 0x424C524B; // 'BLRK'
+
+            int length = socket.PacketsTable.GetPacketLength(ID);
+
+            var writer = new StackDataWriter(length < 0 ? 64 : length);
+
+            writer.WriteUInt8(ID);
+
+            if (length < 0)
+            {
+                writer.WriteZero(2);
+            }
+
+            writer.WriteUInt8(0x31);
+            writer.WriteUInt32BE(MAGIC);
+            writer.WriteUInt8(ShardRules.PROTOCOL_VERSION);
+
+            byte[] bytes = StringHelper.StringToCp1252Bytes(CUOEnviroment.Version.ToString()).ToArray();
+            int written = bytes.Length > 255 ? 255 : bytes.Length;
+
+            writer.WriteUInt8((byte) written);
+
+            for (int i = 0; i < written; i++)
+            {
+                writer.WriteUInt8(bytes[i]);
+            }
+
+            if (length < 0)
+            {
+                writer.Seek(1, SeekOrigin.Begin);
+                writer.WriteUInt16BE((ushort) writer.BytesWritten);
+            }
+            else
+            {
+                writer.WriteZero(length - writer.BytesWritten);
+            }
+
+            socket.Send(writer.BufferWritten);
+            writer.Dispose();
+        }
+
         public static void Send_QueryGuildPosition(this NetClient socket)
         {
             const byte ID = 0xF0;

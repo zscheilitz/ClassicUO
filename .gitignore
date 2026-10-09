@@ -264,4 +264,8 @@ paket.lock
 __pycache__/
 *.pyc
 /.svn
-Data
+# Root-anchored: ClassicUO's client-data folder sits beside the built exe.
+# A bare 'Data' also matched src/ClassicUO.Client/Game/Data/ and
+# tests/ClassicUO.UnitTests/Game/Data/, which hid ShardRules.cs -- the whole
+# shard-rules client implementation -- from git status entirely.
+/Data/

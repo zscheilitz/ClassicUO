@@ -215,10 +215,15 @@ namespace ClassicUO.Game
             Log.Trace($"Player [0x{serial:X8}] created");
         }
 
-        public void ChangeSeason(Season season, int music)
+        /// <summary>
+        /// Re-run the season lookup over everything already built.
+        ///
+        /// A static takes its seasonal graphic when it is created, so anything that
+        /// changes the table after a chunk is loaded -- a shard pushing swaps of its
+        /// own -- has to walk what is on screen or only the next chunk would show it.
+        /// </summary>
+        public void RefreshSeasonGraphics()
         {
-            Season = season;
-
             foreach (Chunk chunk in Map.GetUsedChunks())
             {
                 for (int x = 0; x < 8; x++)
@@ -232,6 +237,13 @@ namespace ClassicUO.Game
                     }
                 }
             }
+        }
+
+        public void ChangeSeason(Season season, int music)
+        {
+            Season = season;
+
+            RefreshSeasonGraphics();
 
             //TODO(deccer): refactor this out into _audioPlayer.PlayMusic(...)
             UOMusic currentMusic = Client.Game.Audio.GetCurrentMusic();

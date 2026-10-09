@@ -542,19 +542,33 @@ namespace ClassicUO.Game.GameObjects
                     int soundID = 0x012B;
                     int delaySound = 400;
 
+                    // Footfall spacing is its own set of numbers, unrelated to
+                    // MovementSpeed, so a shard that slows movement would otherwise
+                    // leave the sound running at the old cadence against a longer
+                    // stride. Scale each by how far its matching step delay has moved
+                    // from the stock timing -- exactly a no-op while they match.
+                    int scaled = MovementSpeed.STEP_DELAY_WALK;
+                    int stock = MovementSpeed.DEFAULT_STEP_DELAY_WALK;
+
                     if (IsMounted)
                     {
                         if (step.Run)
                         {
                             soundID = 0x0129;
                             delaySound = 150;
+                            scaled = MovementSpeed.STEP_DELAY_MOUNT_RUN;
+                            stock = MovementSpeed.DEFAULT_STEP_DELAY_MOUNT_RUN;
                         }
                         else
                         {
                             incID = 0;
                             delaySound = 350;
+                            scaled = MovementSpeed.STEP_DELAY_MOUNT_WALK;
+                            stock = MovementSpeed.DEFAULT_STEP_DELAY_MOUNT_WALK;
                         }
                     }
+
+                    delaySound = delaySound * scaled / stock;
 
                     delaySound = delaySound * 13 / 10;
 

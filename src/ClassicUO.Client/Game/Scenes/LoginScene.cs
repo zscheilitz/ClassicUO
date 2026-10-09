@@ -299,6 +299,13 @@ namespace ClassicUO.Game.Scenes
                 Settings.GlobalSettings.Save();
             }
 
+            // Rules are per-session and this client can connect anywhere. The game
+            // scene resets them when it unloads, but a player who reaches a character
+            // list, backs out and logs in somewhere else never reaches the game scene
+            // at all -- and the character list is where the rules now arrive, so that
+            // is no longer an obscure path.
+            ShardRules.Reset();
+
             Log.Trace($"Start login to: {Settings.GlobalSettings.IP},{Settings.GlobalSettings.Port}");
 
 

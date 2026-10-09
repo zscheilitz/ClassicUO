@@ -5682,6 +5682,11 @@ namespace ClassicUO.Network
                 case 0x04: // guardline data
                     break;
 
+                case 0x30: // shard rules
+                    ReadShardRules(world, ref p);
+
+                    break;
+
                 case 0xF0:
                     break;
 
@@ -5695,6 +5700,88 @@ namespace ClassicUO.Network
 
                     break;
             }
+        }
+
+        /// <summary>
+        /// 0xF0 sub-id 0x30: the parameters a shard needs this client to agree with.
+        ///
+        ///     byte    block format
+        ///     byte    entry count
+        ///     N x { ushort key, byte value length, byte[] value }
+        ///
+        /// The length byte is what makes the format additive -- an unknown key is
+        /// skipped by its own length and its default kept, so a shard can add a rule
+        /// without every client having to ship on the same day.
+        ///
+        /// Every read is bounded: ParsePackets has no try/catch anywhere in it, so an
+        /// over-read on a malformed or truncated block would throw straight out into
+        /// the game loop. A short block is dropped, not guessed at.
+        /// </summary>
+        private static void ReadShardRules(World world, ref StackDataReader p)
+        {
+            if (p.Remaining < 2)
+            {
+                Log.Warn("ShardRules: block too short for a header.");
+
+                return;
+            }
+
+            byte format = p.ReadUInt8();
+
+            if (format != ShardRules.SUPPORTED_BLOCK_FORMAT)
+            {
+                Log.Warn($"ShardRules: block format {format} is not one this client reads.");
+
+                return;
+            }
+
+            // Every push carries the whole rule set, so the clutter table is rebuilt
+            // from this block rather than added to.
+            bool hadFlora = ShardRules.HasFlora;
+
+            ShardRules.BeginBlock();
+
+            int count = p.ReadUInt8();
+
+            for (int i = 0; i < count; i++)
+            {
+                if (p.Remaining < 3)
+                {
+                    Log.Warn("ShardRules: block ended mid-entry.");
+
+                    return;
+                }
+
+                ushort key = p.ReadUInt16BE();
+                int len = p.ReadUInt8();
+
+                if (p.Remaining < len)
+                {
+                    Log.Warn($"ShardRules: key 0x{key:X4} claims {len} bytes and the block does not have them.");
+
+                    return;
+                }
+
+                if (len == 4)
+                {
+                    ShardRules.Apply(key, (int) p.ReadUInt32BE());
+                }
+                else
+                {
+                    // A width this client has no reading for. Skip it by the length
+                    // the server gave rather than abandoning the rest of the block.
+                    p.Skip(len);
+                }
+            }
+
+            // A static takes its seasonal graphic when its chunk is built, so swaps
+            // that arrive afterwards have to be walked over what is already drawn.
+            if ((hadFlora || ShardRules.HasFlora) && world != null && world.InGame)
+            {
+                world.RefreshSeasonGraphics();
+            }
+
+            NetClient.Socket.Send_ShardHello();
         }
 
         private static void FreeshardListR(World world, ref StackDataReader p) { }

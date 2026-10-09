@@ -6,10 +6,21 @@ namespace ClassicUO.Game.Data
 {
     internal static class MovementSpeed
     {
-        public const int STEP_DELAY_MOUNT_RUN = 100;
-        public const int STEP_DELAY_MOUNT_WALK = 200;
-        public const int STEP_DELAY_RUN = 200;
-        public const int STEP_DELAY_WALK = 400;
+        // Milliseconds per tile. These are not constants any more because they are
+        // not the client's business to decide: they mirror Mobile.WalkFoot and
+        // friends on the server, which is the throttle a walk request is actually
+        // measured against. A shard that moves its throttle tells us at login (see
+        // ShardRules); until it does, these stay at the OSI timings the client has
+        // always used, so nothing changes against a server that says nothing.
+        public static int STEP_DELAY_MOUNT_RUN = DEFAULT_STEP_DELAY_MOUNT_RUN;
+        public static int STEP_DELAY_MOUNT_WALK = DEFAULT_STEP_DELAY_MOUNT_WALK;
+        public static int STEP_DELAY_RUN = DEFAULT_STEP_DELAY_RUN;
+        public static int STEP_DELAY_WALK = DEFAULT_STEP_DELAY_WALK;
+
+        public const int DEFAULT_STEP_DELAY_MOUNT_RUN = 100;
+        public const int DEFAULT_STEP_DELAY_MOUNT_WALK = 200;
+        public const int DEFAULT_STEP_DELAY_RUN = 200;
+        public const int DEFAULT_STEP_DELAY_WALK = 400;
 
         public static bool FastRotation;
         public static int TurnDelay => FastRotation ? Constants.TURN_DELAY_FAST : Constants.TURN_DELAY;
