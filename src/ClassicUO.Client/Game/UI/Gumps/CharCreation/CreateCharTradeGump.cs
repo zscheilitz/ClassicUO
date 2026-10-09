@@ -192,11 +192,22 @@ namespace ClassicUO.Game.UI.Gumps.CharCreation
 
             var skillNames = _skillList.Select(s => s.Name).ToArray();
 
-            int y = 172;
-            _skillSliders = new HSliderBar[CharCreationGump._skillsCount];
-            _skillsCombobox = new Combobox[CharCreationGump._skillsCount];
+            // The pickers, where the shard still lets creation choose skills.
+            //
+            // Zero of them is not only one less thing to draw: ValidateValues below
+            // refuses Next until every picker holds a distinct skill, so on a shard
+            // that discards the picks -- because the allocation happens somewhere
+            // else, at a trainer -- the page currently makes the player choose three
+            // or four skills in order to be allowed past a screen that throws them
+            // away. Empty arrays take that gate out with it, since All() over nothing
+            // is true and the loop that reads the picks has nothing to read.
+            int picks = ShardRules.OffersSkillPicks ? CharCreationGump._skillsCount : 0;
 
-            for (int i = 0; i < CharCreationGump._skillsCount; i++)
+            int y = 172;
+            _skillSliders = new HSliderBar[picks];
+            _skillsCombobox = new Combobox[picks];
+
+            for (int i = 0; i < picks; i++)
             {
                 Add
                 (

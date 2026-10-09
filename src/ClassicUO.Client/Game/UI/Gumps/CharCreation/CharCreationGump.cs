@@ -34,7 +34,46 @@ namespace ClassicUO.Game.UI.Gumps.CharCreation
         public void SetCharacter(PlayerMobile character)
         {
             _character = character;
+
+            // A shard where every character is Advanced has nothing to put on the
+            // profession page: the choice is discarded, and a profession would
+            // replace the stats the player is about to set with a fixed template and
+            // hand out a kit. Take the entry the page would have offered and step to
+            // the one screen that still decides something.
+            if (!ShardRules.OffersProfessionPage)
+            {
+                ProfessionInfo advanced = Advanced();
+
+                if (advanced != null)
+                {
+                    SetProfession(advanced);
+
+                    return;
+                }
+            }
+
             SetStep(CharCreationStep.ChooseProfession);
+        }
+
+        /// <summary>
+        /// The client's own built-in Advanced entry -- the one profession that is not
+        /// read from Prof.txt but added by ProfessionLoader itself.
+        ///
+        /// Null if that ever stops being true, in which case the page is drawn after
+        /// all: a creation flow that stops at a screen which is not there would be a
+        /// worse failure than one extra page.
+        /// </summary>
+        private static ProfessionInfo Advanced()
+        {
+            foreach (ProfessionInfo info in Client.Game.UO.FileManager.Professions.Professions.Keys)
+            {
+                if (info.TrueName == "advanced")
+                {
+                    return info;
+                }
+            }
+
+            return null;
         }
 
         public void SetAttributes(bool force = false)
@@ -120,7 +159,15 @@ namespace ClassicUO.Game.UI.Gumps.CharCreation
             }
             else
             {
-                SetStep(_currentStep - steps);
+                CharCreationStep step = _currentStep - steps;
+
+                // A page that was never drawn is not a page to come back to.
+                if (step == CharCreationStep.ChooseProfession && !ShardRules.OffersProfessionPage)
+                {
+                    step = CharCreationStep.Appearence;
+                }
+
+                SetStep(step);
             }
         }
 

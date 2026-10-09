@@ -126,7 +126,10 @@ namespace ClassicUO.Game.UI.Gumps.CharCreation
                 _nameTextBox = new StbTextBox
                 (
                     5,
-                    16,
+                    // The shard's limit, not the client's sixteen. It arrives with
+                    // the character list, well before this gump is built; a shard
+                    // that says nothing leaves ShardRules at the stock value.
+                    ShardRules.MaxNameLength,
                     200,
                     false,
                     hue: 1,
@@ -140,43 +143,54 @@ namespace ClassicUO.Game.UI.Gumps.CharCreation
             );
 
             // Races
-            Add
-            (
-                _humanRadio = new Button((int)Buttons.HumanButton, 0x0768, 0x0767)
-                {
-                    X = 180, Y = 435, ButtonAction = ButtonAction.Activate
-                },
-                1
-            );
+            //
+            // Drawn only where the shard still offers them. The feature flags this
+            // gump already consults are a different question: they grey out Next once
+            // Elf or Gargoyle is picked, which leaves the buttons on screen as dead
+            // ends. A shard that has one race says so and the buttons are not there.
+            if (ShardRules.OffersRace(RaceType.HUMAN))
+            {
+                Add
+                (
+                    _humanRadio = new Button((int)Buttons.HumanButton, 0x0768, 0x0767)
+                    {
+                        X = 180, Y = 435, ButtonAction = ButtonAction.Activate
+                    },
+                    1
+                );
 
-            Add
-            (
-                new Button((int) Buttons.HumanButton, 0x0702, 0x0704, 0x0703)
-                {
-                    X = 200, Y = 435, ButtonAction = ButtonAction.Activate
-                },
-                1
-            );
+                Add
+                (
+                    new Button((int) Buttons.HumanButton, 0x0702, 0x0704, 0x0703)
+                    {
+                        X = 200, Y = 435, ButtonAction = ButtonAction.Activate
+                    },
+                    1
+                );
+            }
 
-            Add
-            (
-                _elfRadio = new Button((int)Buttons.ElfButton, 0x0768, 0x0767, 0x0768)
-                {
-                    X = 180, Y = 455, ButtonAction = ButtonAction.Activate
-                },
-                1
-            );
+            if (ShardRules.OffersRace(RaceType.ELF))
+            {
+                Add
+                (
+                    _elfRadio = new Button((int)Buttons.ElfButton, 0x0768, 0x0767, 0x0768)
+                    {
+                        X = 180, Y = 455, ButtonAction = ButtonAction.Activate
+                    },
+                    1
+                );
 
-            Add
-            (
-                new Button((int) Buttons.ElfButton, 0x0705, 0x0707, 0x0706)
-                {
-                    X = 200, Y = 455, ButtonAction = ButtonAction.Activate
-                },
-                1
-            );
+                Add
+                (
+                    new Button((int) Buttons.ElfButton, 0x0705, 0x0707, 0x0706)
+                    {
+                        X = 200, Y = 455, ButtonAction = ButtonAction.Activate
+                    },
+                    1
+                );
+            }
 
-            if (Client.Game.UO.Version >= ClientVersion.CV_60144)
+            if (Client.Game.UO.Version >= ClientVersion.CV_60144 && ShardRules.OffersRace(RaceType.GARGOYLE))
             {
                 Add
                 (
@@ -217,9 +231,29 @@ namespace ClassicUO.Game.UI.Gumps.CharCreation
             );
 
             _maleRadio.IsClicked = true;
-            _humanRadio.IsClicked = true;
             _characterInfo.IsFemale = false;
-            _characterInfo.Race = RaceType.HUMAN;
+
+            // Human, unless the shard has taken human away -- then whichever race is
+            // still on the screen, so the gump never opens with nothing selected.
+            if (_humanRadio != null)
+            {
+                _humanRadio.IsClicked = true;
+                _characterInfo.Race = RaceType.HUMAN;
+            }
+            else if (_elfRadio != null)
+            {
+                _elfRadio.IsClicked = true;
+                _characterInfo.Race = RaceType.ELF;
+            }
+            else if (_gargoyleRadio != null)
+            {
+                _gargoyleRadio.IsClicked = true;
+                _characterInfo.Race = RaceType.GARGOYLE;
+            }
+            else
+            {
+                _characterInfo.Race = RaceType.HUMAN;
+            }
 
             HandleGenreChange();
             HandleRaceChanged();
@@ -721,7 +755,11 @@ namespace ClassicUO.Game.UI.Gumps.CharCreation
                     if (!_elfRadio.IsClicked)
                     {
                         _elfRadio.IsClicked = true;
-                        _humanRadio.IsClicked = false;
+
+                        if (_humanRadio != null)
+                        {
+                            _humanRadio.IsClicked = false;
+                        }
 
                         if (_gargoyleRadio != null)
                         {
@@ -740,8 +778,16 @@ namespace ClassicUO.Game.UI.Gumps.CharCreation
                     if (!_gargoyleRadio.IsClicked)
                     {
                         _gargoyleRadio.IsClicked = true;
-                        _elfRadio.IsClicked = false;
-                        _humanRadio.IsClicked = false;
+
+                        if (_elfRadio != null)
+                        {
+                            _elfRadio.IsClicked = false;
+                        }
+
+                        if (_humanRadio != null)
+                        {
+                            _humanRadio.IsClicked = false;
+                        }
 
                         HandleRaceChanged();
                     }
@@ -784,7 +830,7 @@ namespace ClassicUO.Game.UI.Gumps.CharCreation
 
         public static int Validate(string name)
         {
-            return Validate(name, 2, 16, true, false, true, 1, _SpaceDashPeriodQuote, Client.Game.UO.Version >= ClientVersion.CV_5020 ? _Disallowed : new string[] { }, _StartDisallowed);
+            return Validate(name, 2, ShardRules.MaxNameLength, true, false, true, 1, _SpaceDashPeriodQuote, Client.Game.UO.Version >= ClientVersion.CV_5020 ? _Disallowed : new string[] { }, _StartDisallowed);
         }
 
         public static int Validate(string name, int minLength, int maxLength, bool allowLetters, bool allowDigits, bool noExceptionsAtStart, int maxExceptions, char[] exceptions, string[] disallowed, string[] startDisallowed)
