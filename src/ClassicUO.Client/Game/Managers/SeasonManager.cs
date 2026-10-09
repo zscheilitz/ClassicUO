@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 
 using ClassicUO.Assets;
+using ClassicUO.Game.Data;
 using System;
 using System.IO;
 
@@ -41,6 +42,11 @@ namespace ClassicUO.Game.Managers
             _fallGraphic = new ushort[ArtLoader.MAX_STATIC_DATA_INDEX_COUNT];
             _winterGraphic = new ushort[ArtLoader.MAX_STATIC_DATA_INDEX_COUNT];
             _desolationGraphic = new ushort[ArtLoader.MAX_STATIC_DATA_INDEX_COUNT];
+
+            if (!Directory.Exists(_seasonsFilePath))
+            {
+                Directory.CreateDirectory(_seasonsFilePath);
+            }
 
             if (!File.Exists(_seasonsFile))
             {
@@ -147,6 +153,16 @@ namespace ClassicUO.Game.Managers
 
         public static ushort GetSeasonGraphic(Season season, ushort graphic)
         {
+            // A shard may name a handful of swaps of its own over the rule block, and
+            // they come first; see Game/Data/ShardRules.cs. Nothing is named here on an
+            // EA server, or on any shard that has not said anything.
+            ushort shard = ShardRules.FloraSwap(season, graphic);
+
+            if (shard != 0)
+            {
+                return shard;
+            }
+
             switch (season)
             {
                 case Season.Spring: return _springGraphic[graphic] == 0 ? graphic : _springGraphic[graphic];
