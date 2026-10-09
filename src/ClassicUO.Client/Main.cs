@@ -427,6 +427,13 @@ namespace ClassicUO
 
                         break;
 
+                    // NOTE: not "music" - that is already taken above, for login_music.
+                    case "music_config":
+                    case "musicconfig":
+                        Settings.GlobalSettings.MusicConfig = value;
+
+                        break;
+
                     case "encryption":
                         Settings.GlobalSettings.Encryption = byte.Parse(value);
 

@@ -49,13 +49,20 @@ namespace ClassicUO.Renderer.Sounds
 
                 if (music == null && _soundsLoader.TryGetMusicData(index, out string name, out bool loop))
                 {
-                    var path = _useDigitalMusicFolder ? $"Music/Digital/{name}" : $"Music/{name}";
-                    if (!path.EndsWith(".mp3", StringComparison.InvariantCultureIgnoreCase))
+                    // Ours first, so a shard that named its own folder gets its own track, and any
+                    // name that folder does not hold still resolves the way it always did.
+                    if (!_soundsLoader.TryGetOurMusicPath(name, out string file))
                     {
-                        path += ".mp3";
+                        var path = _useDigitalMusicFolder ? $"Music/Digital/{name}" : $"Music/{name}";
+                        if (!path.EndsWith(".mp3", StringComparison.InvariantCultureIgnoreCase))
+                        {
+                            path += ".mp3";
+                        }
+
+                        file = _soundsLoader.FileManager.GetUOFilePath(path);
                     }
 
-                    music = new UOMusic(index, name, loop, _soundsLoader.FileManager.GetUOFilePath(path));
+                    music = new UOMusic(index, name, loop, file);
                 }
 
                 return music;

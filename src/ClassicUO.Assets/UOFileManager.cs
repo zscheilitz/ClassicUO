@@ -138,11 +138,14 @@ namespace ClassicUO.Assets
             return uoFilePath;
         }
 
-        public void Load(bool useVerdata, string lang, string mapsLayouts = "")
+        public void Load(bool useVerdata, string lang, string mapsLayouts = "", string musicConfig = "")
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
             
             Maps.MapsLayouts = mapsLayouts;
+
+            // Set before Sounds.Load(), which is where the file is read.
+            Sounds.OurConfigPath = musicConfig;
 
             Animations.Load();
             AnimData.Load();

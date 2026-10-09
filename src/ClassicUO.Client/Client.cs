@@ -103,6 +103,30 @@ namespace ClassicUO
         }
 
 
+        /// <summary>
+        /// Where the shard's music config is, absolute, or empty for none.
+        ///
+        /// Resolved here rather than in the assets layer because a relative -music_config is
+        /// relative to the client, the way -settings is, and only this side knows where that is.
+        ///
+        /// With nothing named, Music.txt beside the executable is picked up if it happens to be
+        /// there. That is what makes the file easy to find: the shard's soundtrack is a file next
+        /// to the client, not an argument somebody has to remember to pass.
+        /// </summary>
+        private static string MusicConfigPath()
+        {
+            string named = Settings.GlobalSettings.MusicConfig;
+
+            if (string.IsNullOrWhiteSpace(named))
+            {
+                string beside = Path.Combine(CUOEnviroment.ExecutablePath, "Music.txt");
+
+                return File.Exists(beside) ? beside : string.Empty;
+            }
+
+            return Path.IsPathRooted(named) ? named : Path.Combine(CUOEnviroment.ExecutablePath, named);
+        }
+
         private void LoadUOFiles()
         {
             string clientPath = Settings.GlobalSettings.UltimaOnlineDirectory;
@@ -189,7 +213,7 @@ namespace ClassicUO
             var filesOverride = new UOFilesOverrideMap(Settings.GlobalSettings.OverrideFile);
             filesOverride.Load();
             FileManager = new UOFileManager(clientVersion, clientPath, filesOverride);
-            FileManager.Load(Settings.GlobalSettings.UseVerdata, Settings.GlobalSettings.Language, Settings.GlobalSettings.MapsLayouts);
+            FileManager.Load(Settings.GlobalSettings.UseVerdata, Settings.GlobalSettings.Language, Settings.GlobalSettings.MapsLayouts, MusicConfigPath());
 
             StaticFilters.Load(FileManager.TileData);
             BuffTable.Load();

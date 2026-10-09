@@ -92,6 +92,13 @@ namespace ClassicUO.Configuration
         
         [JsonPropertyName("files_override")] public string OverrideFile { get; set; }
 
+        /**
+         * A plain text file remapping the music folder and the tracks, named with -music_config.
+         * Relative to the client. Empty means Music.txt beside the executable if it is there, and
+         * the client's own Music/Digital/Config.txt if it is not.
+         */
+        [JsonPropertyName("music_config")] public string MusicConfig { get; set; } = string.Empty;
+
         public static string GetSettingsFilepath()
         {
             if (CustomSettingsFilepath != null)

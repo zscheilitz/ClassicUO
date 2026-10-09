@@ -165,7 +165,12 @@ namespace ClassicUO.Game.Managers
                 return;
             }
 
-            if (music >= Constants.MAX_MUSIC_DATA_INDEX_COUNT)
+            // The cap is the stock table's size, not the format's - the renderer caches 0xFFFF of
+            // them - so an id the shard's own music config named is let through. Without this a
+            // track put somewhere out of the way of the originals would never play, and would give
+            // no sign of why.
+            if (music >= Constants.MAX_MUSIC_DATA_INDEX_COUNT
+                && !Client.Game.UO.FileManager.Sounds.IsOurMusic(music))
             {
                 return;
             }

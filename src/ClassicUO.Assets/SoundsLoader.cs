@@ -32,6 +32,41 @@ namespace ClassicUO.Assets
         /// </summary>
         private readonly Dictionary<int, string> _ours = new Dictionary<int, string>();
 
+        /// <summary>
+        /// Music of the shard's own: where the tracks live, and which track each id plays, out of
+        /// one plain text file named on the command line.
+        ///
+        /// The client's own answer is Music/Digital/Config.txt, which has to sit inside somebody
+        /// else's install, next to somebody else's tracks, and is overwritten by a client patch.
+        /// It is also one file per installation rather than one per shard, so two shards wanting
+        /// two soundtracks cannot both have one.
+        ///
+        /// A file of ours, named with -music_config, is per shard by construction and can live
+        /// wherever the rest of the shard's art does. It carries the folder as well as the
+        /// tracks, so a soundtrack is a directory somebody drops in rather than fifty files
+        /// copied over the originals.
+        ///
+        /// Read after Config.txt and applied over it - naming id 8 changes id 8 and leaves the
+        /// other sixty-six alone.
+        /// </summary>
+        public string OurConfigPath { get; set; }
+
+        /// <summary>Folders from the config's `dir` lines, in the order they were named.</summary>
+        private readonly List<string> _ourMusicFolders = new List<string>();
+
+        /// <summary>
+        /// Our tracks by bare name, indexed once at load.
+        ///
+        /// Case-insensitive on purpose. The stock loader goes to the disk with a regex for every
+        /// single track, because UO is not consistent about case and Linux is; one dictionary
+        /// with an OrdinalIgnoreCase comparer settles that at load instead of per lookup.
+        /// </summary>
+        private readonly Dictionary<string, string> _ourMusic =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Ids the config named, so one above the client's own cap still plays.</summary>
+        private readonly HashSet<int> _ourMusicIds = new HashSet<int>();
+
 
         public const int MAX_SOUND_DATA_INDEX_COUNT = 0xFFFF;
 
@@ -208,6 +243,8 @@ namespace ClassicUO.Assets
                 _musicData.Add(65, ("serpentislecombat_u7", true));
                 _musicData.Add(66, ("valoriaships", true));
             }
+
+            LoadOurMusic();
         }
 
         /// <summary>
@@ -357,6 +394,274 @@ namespace ClassicUO.Assets
         }
 
         /// <summary>
+        /// Read the shard's music config: `dir` lines saying where tracks live, and
+        /// `&lt;id&gt; &lt;file&gt; [loop|once]` lines saying which track an id plays.
+        ///
+        /// Two passes, because a hand-edited file should not care whether its `dir` sits at the
+        /// top or the bottom. Folders are collected and indexed first, then tracks are resolved
+        /// against them.
+        ///
+        /// A track the config names that no folder holds warns at load, with the line number. The
+        /// alternative is silence - UOMusic.BeforePlay swallows a missing file and plays nothing -
+        /// so without this the symptom is a quiet client and no clue which line is wrong.
+        /// </summary>
+        internal void LoadOurMusic()
+        {
+            _ourMusicFolders.Clear();
+            _ourMusic.Clear();
+            _ourMusicIds.Clear();
+
+            if (string.IsNullOrWhiteSpace(OurConfigPath))
+            {
+                return;
+            }
+
+            if (!File.Exists(OurConfigPath))
+            {
+                Log.Warn($"music config {OurConfigPath} is not there; music is the client's own");
+
+                return;
+            }
+
+            string[] lines;
+
+            try
+            {
+                lines = File.ReadAllLines(OurConfigPath);
+            }
+            catch (IOException e)
+            {
+                Log.Warn($"could not read {OurConfigPath}: {e.Message}");
+
+                return;
+            }
+
+            string who = Path.GetFileName(OurConfigPath);
+
+            // A relative folder is relative to the config itself, so the file and the tracks it
+            // names can be moved as one thing.
+            string home = Path.GetDirectoryName(Path.GetFullPath(OurConfigPath));
+
+            if (string.IsNullOrEmpty(home))
+            {
+                home = FileManager.BasePath;
+            }
+
+            var tracks = new List<(int line, int index, string name, bool loop)>();
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                List<string> words = Tokenize(lines[i]);
+
+                if (words.Count == 0)
+                {
+                    continue;
+                }
+
+                if (string.Equals(words[0], "dir", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (words.Count < 2)
+                    {
+                        Log.Warn($"{who}:{i + 1}: dir without a folder");
+
+                        continue;
+                    }
+
+                    string folder = Path.IsPathRooted(words[1]) ? words[1] : Path.Combine(home, words[1]);
+
+                    if (Directory.Exists(folder))
+                    {
+                        _ourMusicFolders.Add(folder);
+                    }
+                    else
+                    {
+                        Log.Warn($"{who}:{i + 1}: there is no folder {folder}");
+                    }
+
+                    continue;
+                }
+
+                if (!int.TryParse(words[0], out int index))
+                {
+                    Log.Warn($"{who}:{i + 1}: '{words[0]}' is neither dir nor a track id");
+
+                    continue;
+                }
+
+                // The renderer caches music in an array of this same size, so this is the format's
+                // bound rather than a taste.
+                if (index < 0 || index >= MAX_SOUND_DATA_INDEX_COUNT)
+                {
+                    Log.Warn($"{who}:{i + 1}: track id {index} is out of range");
+
+                    continue;
+                }
+
+                if (words.Count < 2)
+                {
+                    Log.Warn($"{who}:{i + 1}: id {index} with no track named");
+
+                    continue;
+                }
+
+                bool loop = false;
+
+                if (words.Count > 2)
+                {
+                    if (string.Equals(words[2], "loop", StringComparison.OrdinalIgnoreCase))
+                    {
+                        loop = true;
+                    }
+                    else if (!string.Equals(words[2], "once", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Log.Warn($"{who}:{i + 1}: '{words[2]}' is not loop or once; treating it as once");
+                    }
+                }
+
+                // Stored without its extension, the way Config.txt's names are, because that is
+                // what both this index and the client's own path building expect.
+                tracks.Add((i + 1, index, Path.GetFileNameWithoutExtension(words[1]), loop));
+            }
+
+            foreach (string folder in _ourMusicFolders)
+            {
+                IEnumerable<string> found;
+
+                try
+                {
+                    found = Directory.EnumerateFiles(folder, "*.mp3", SearchOption.AllDirectories);
+                }
+                catch (IOException e)
+                {
+                    Log.Warn($"could not list {folder}: {e.Message}");
+
+                    continue;
+                }
+
+                foreach (string path in found)
+                {
+                    string key = Path.GetFileNameWithoutExtension(path);
+
+                    // The first folder named wins, so the order in the file is the search order.
+                    if (!_ourMusic.ContainsKey(key))
+                    {
+                        _ourMusic[key] = path;
+                    }
+                }
+            }
+
+            foreach ((int line, int index, string name, bool loop) in tracks)
+            {
+                if (!_ourMusic.ContainsKey(name) && !HasStockTrack(name))
+                {
+                    Log.Warn(
+                        $"{who}:{line}: no {name}.mp3 in any dir, nor in the client's own music " +
+                        $"folder; id {index} will play nothing");
+                }
+
+                // Honoured whether or not the file turned up. Falling back to the track this id
+                // used to play would quietly contradict the file somebody just edited.
+                _musicData[index] = (name, loop);
+                _ourMusicIds.Add(index);
+            }
+
+            if (tracks.Count > 0 || _ourMusicFolders.Count > 0)
+            {
+                Log.Trace(
+                    $"{tracks.Count} track(s) of our own from {OurConfigPath}, " +
+                    $"{_ourMusic.Count} file(s) across {_ourMusicFolders.Count} folder(s)");
+            }
+        }
+
+        /// <summary>
+        /// A config line as words: whitespace separated, double quotes around a name with a space
+        /// in it, and a `#` starting a remark that runs to the end of the line.
+        ///
+        /// Not the stock parser. That one splits on spaces, commas and tabs, which leaves a track
+        /// whose name holds a comma impossible to name, and it has no comments at all. This file
+        /// is meant to be read and annotated by hand, so it gets both.
+        /// </summary>
+        private static List<string> Tokenize(string line)
+        {
+            var words = new List<string>();
+            int at = 0;
+
+            while (at < line.Length)
+            {
+                while (at < line.Length && char.IsWhiteSpace(line[at]))
+                {
+                    at++;
+                }
+
+                if (at >= line.Length || line[at] == '#')
+                {
+                    break;
+                }
+
+                if (line[at] == '"')
+                {
+                    int end = line.IndexOf('"', ++at);
+
+                    if (end < 0)
+                    {
+                        end = line.Length;
+                    }
+
+                    words.Add(line.Substring(at, end - at));
+                    at = end + 1;
+                }
+                else
+                {
+                    int start = at;
+
+                    while (at < line.Length && !char.IsWhiteSpace(line[at]))
+                    {
+                        at++;
+                    }
+
+                    words.Add(line.Substring(start, at - start));
+                }
+            }
+
+            return words;
+        }
+
+        /// <summary>
+        /// Whether the client's own music folder holds a track by this name.
+        ///
+        /// Only used to decide whether a config line deserves a warning, so both folder layouts
+        /// are tried rather than working out which one this installation uses.
+        /// </summary>
+        private bool HasStockTrack(string name)
+        {
+            return File.Exists(FileManager.GetUOFilePath($"Music/Digital/{name}.mp3"))
+                || File.Exists(FileManager.GetUOFilePath($"Music/{name}.mp3"));
+        }
+
+        /// <summary>
+        /// The file one of our tracks is in, if we have it.
+        ///
+        /// Asked before the client's own path is built, so a name our folders hold comes from
+        /// there and every other name falls through to Music/Digital untouched.
+        /// </summary>
+        public bool TryGetOurMusicPath(string name, out string path)
+        {
+            return _ourMusic.TryGetValue(name, out path);
+        }
+
+        /// <summary>
+        /// Whether the config named this id.
+        ///
+        /// The client drops any music id at or above 150 before it reaches here. That bound is
+        /// the stock table's size, not the format's, so an id the shard defined for a track of its
+        /// own is let through instead of being silently thrown away.
+        /// </summary>
+        public bool IsOurMusic(int index)
+        {
+            return _ourMusicIds.Contains(index);
+        }
+
+        /// <summary>
         ///     Attempts to parse a line from UO's music Config.txt.
         /// </summary>
         /// <param name="line">A line from the file.</param>
@@ -439,6 +744,9 @@ namespace ClassicUO.Assets
         public override void ClearResources()
         {
             _musicData.Clear();
+            _ourMusicFolders.Clear();
+            _ourMusic.Clear();
+            _ourMusicIds.Clear();
         }
     }
 }
