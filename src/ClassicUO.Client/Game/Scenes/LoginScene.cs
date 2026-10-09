@@ -364,6 +364,19 @@ namespace ClassicUO.Game.Scenes
             return index;
         }
 
+        /// <summary>The server list as plain names, for <see cref="FastLogin"/>.</summary>
+        private string[] ServerNames()
+        {
+            string[] names = new string[Servers.Length];
+
+            for (int i = 0; i < Servers.Length; i++)
+            {
+                names[i] = Servers[i].Name;
+            }
+
+            return names;
+        }
+
         public void SelectServer(byte index)
         {
             if (CurrentLoginStep == LoginSteps.ServerSelection)
@@ -444,6 +457,11 @@ namespace ClassicUO.Game.Scenes
         public void StepBack()
         {
             PopupMessage = null;
+
+            // A player on their way back to a list is asking to choose; stop choosing for
+            // them. Without this, back out of the character list and the server list is
+            // skipped again on the way in, and the screen can never be reached.
+            FastLogin.Disarm();
 
             if (Characters != null && CurrentLoginStep != LoginSteps.CharacterCreation)
             {
@@ -569,12 +587,24 @@ namespace ClassicUO.Game.Scenes
 
             CurrentLoginStep = LoginSteps.ServerSelection;
 
-            if (CanAutologin)
+            if (Servers.Length != 0)
             {
-                if (Servers.Length != 0)
-                {
-                    int index = GetServerIndexFromSettings();
+                // What the launcher asked for comes first: -shard names one, or -fastlogin
+                // takes the only one there is. A shard of its own lists exactly one, and
+                // stopping there asks the player to confirm a choice they never had.
+                //
+                // Autologin is the fallback rather than the other way round, because a name
+                // on this launch's command line is a better answer than the number the last
+                // session left in settings.json.
+                int index = FastLogin.PickShard(ServerNames());
 
+                if (index < 0 && CanAutologin)
+                {
+                    index = GetServerIndexFromSettings();
+                }
+
+                if (index >= 0)
+                {
                     SelectServer((byte)Servers[index].Index);
                 }
             }
@@ -638,7 +668,16 @@ namespace ClassicUO.Game.Scenes
                 }
             }
 
-            if (canLogin && haveAnyCharacter)
+            // Same order as the server list, and for the same reason: -character names one,
+            // or -fastlogin takes the only one on the account. Ahead of autologin, which is
+            // lastcharacter.json remembering where this account was last.
+            int fastIndex = FastLogin.PickCharacter(Characters);
+
+            if (fastIndex >= 0)
+            {
+                SelectCharacter((uint)fastIndex);
+            }
+            else if (canLogin && haveAnyCharacter)
             {
                 SelectCharacter(charToSelect);
             }
@@ -651,6 +690,11 @@ namespace ClassicUO.Game.Scenes
         public void HandleErrorCode(ref StackDataReader p)
         {
             byte code = p.ReadUInt8();
+
+            // The login the launcher asked for was refused -- wrong password, that character
+            // already in world, an account that cannot have it. Whatever it was, the same
+            // answer will be refused again, so give the screens back rather than loop.
+            FastLogin.Disarm();
 
             PopupMessage = ServerErrorMessages.GetError(p[0], code, LoginDelay);
             CurrentLoginStep = LoginSteps.PopUpMessage;

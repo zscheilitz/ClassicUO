@@ -411,6 +411,32 @@ namespace ClassicUO
 
                         break;
 
+                    // Fast login, in Configuration/FastLogin.cs: do not stop at a list that
+                    // decides nothing. A bare switch like -skiploginscreen above, but an
+                    // explicit value is honoured too, so a launcher line can carry
+                    // -fastlogin false without being rewritten.
+                    case "fastlogin":
+                    case "fast_login":
+                        FastLogin.Enabled = !bool.TryParse(value, out bool fastLogin) || fastLogin;
+
+                        break;
+
+                    // The shard by name, and the character by name. Neither needs -fastlogin:
+                    // naming one is already saying which, and a list whose answer is known has
+                    // nothing left to ask.
+                    case "shard":
+                    case "shardname":
+                    case "servername":
+                        FastLogin.Shard = value;
+
+                        break;
+
+                    case "character":
+                    case "char":
+                        FastLogin.Character = value;
+
+                        break;
+
                     case "plugins":
                         Settings.GlobalSettings.Plugins = string.IsNullOrEmpty(value) ? new string[0] : value.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
 
