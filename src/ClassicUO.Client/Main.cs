@@ -214,6 +214,18 @@ namespace ClassicUO
                         Environment.SetEnvironmentVariable("FNA3D_FORCE_DRIVER", "Vulkan");
 
                         break;
+
+                    // FNA3D registers D3D11 next to the other two, but until now no value here
+                    // asked for it: 0 means "set nothing and let FNA choose". That left a machine
+                    // whose Vulkan ICD deadlocks in present with no way out from inside the
+                    // client - the only cure was setting FNA3D_FORCE_DRIVER in the environment
+                    // before launch, and a launcher passing -force_driver 0 cannot be talked out
+                    // of doing so. The symptom is the worst kind: the window never draws, nothing
+                    // reaches the network, and it reads as a server that will not let you in.
+                    case 3: // D3D11
+                        Environment.SetEnvironmentVariable("FNA3D_FORCE_DRIVER", "D3D11");
+
+                        break;
                 }
 
                 Client.Run(pluginHost);
@@ -432,6 +444,11 @@ namespace ClassicUO
 
                                 case 2: // Vulkan
                                     Settings.GlobalSettings.ForceDriver = 2;
+
+                                    break;
+
+                                case 3: // D3D11
+                                    Settings.GlobalSettings.ForceDriver = 3;
 
                                     break;
 
