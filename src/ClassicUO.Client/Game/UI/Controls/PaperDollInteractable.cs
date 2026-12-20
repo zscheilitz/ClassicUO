@@ -299,7 +299,14 @@ namespace ClassicUO.Game.UI.Controls
                         Layer.Backpack
                     )
                     {
-                        AcceptMouseInput = true
+                        AcceptMouseInput = true,
+                        // The pack lifts off like any worn item: the shard lets a player take
+                        // theirs off and set it down (UO-Blackrock docs/8U-siege-recall.md).
+                        // A server that pins it refuses the lift and the pack bounces back.
+                        CanLift =
+                            _paperDollGump.World.InGame
+                            && !_paperDollGump.World.Player.IsDead
+                            && (_paperDollGump.CanLift || LocalSerial == _paperDollGump.World.Player)
                     }
                 );
             }
