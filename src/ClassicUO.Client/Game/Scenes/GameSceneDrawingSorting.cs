@@ -630,14 +630,22 @@ namespace ClassicUO.Game.Scenes
             bool isShadow =
                 ProfileManager.CurrentProfile.ShadowsEnabled
                 && ProfileManager.CurrentProfile.ShadowsStatics
-                && (
-                    StaticFilters.IsTree(obj.Graphic, out _)
-                    || itemData.IsFoliage
-                    || StaticFilters.IsRock(obj.Graphic)
-                );
+                && IsShadowedArt(obj.Graphic, ref itemData);
 
             PushToRenderQueue(obj, isShadow, allowSelection);
             return 0;
+        }
+
+        /// <summary>
+        /// Art that casts a static's shadow, and so is drawn in the transparent pass, after
+        /// everything opaque: trees, foliage and rocks.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static bool IsShadowedArt(ushort graphic, ref StaticTiles itemData)
+        {
+            return StaticFilters.IsTree(graphic, out _)
+                || itemData.IsFoliage
+                || StaticFilters.IsRock(graphic);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1136,6 +1144,36 @@ namespace ClassicUO.Game.Scenes
                                     obj,
                                     false,
                                     allowSelection
+                                );
+                            }
+                            else if (!item.IsMulti && IsShadowedArt(obj.Graphic, ref itemData))
+                            {
+                                // Shard: an item with tree, foliage or rock art takes the route a
+                                // static with that art takes. The shard lays a server item exactly
+                                // over a map tree to show its state (the fruit trees, Custom/Orchards
+                                // in the ServUO tree); left in the opaque pass, the map's own
+                                // canopy -- moved to the transparent pass for its shadow -- is drawn
+                                // after it at the same depth and paints the bare tree back over it.
+                                // The item stays later in the tile's list than the static, so in the
+                                // same pass it is drawn second and shows.
+                                if (_cotGradientMode && profile.UseCircleOfTransparency
+                                    && obj.Z < _maxZ && !(_noDrawRoofs && itemData.IsRoof)
+                                    && obj.TransparentTest(_world.Player.Z + 5))
+                                {
+                                    obj.AlphaHue = GetGradientCotAlpha(obj);
+
+                                    if (obj.AlphaHue > 0)
+                                    {
+                                        PushToRenderQueue(obj, true, true);
+                                    }
+
+                                    break;
+                                }
+
+                                PushToRenderQueue(
+                                    obj,
+                                    profile.ShadowsEnabled && profile.ShadowsStatics,
+                                    true
                                 );
                             }
                             else
