@@ -50,6 +50,9 @@ namespace ClassicUO.Game.Data
         public const ushort KEY_RUN_FOOT = 0x0002;
         public const ushort KEY_WALK_MOUNT = 0x0003;
         public const ushort KEY_RUN_MOUNT = 0x0004;
+
+        /// <summary>Whether a player on foot may step onto the head of a bed: Pathfinder.BedStep.</summary>
+        public const ushort KEY_BED_HEADS = 0x0005;
         public const ushort KEY_MAX_NAME_LENGTH = 0x0100;
 
         // Character creation. Which of the client's own creation screens the shard
@@ -89,6 +92,7 @@ namespace ClassicUO.Game.Data
         ///
         ///     1   movement, name length, flora
         ///     2   character creation -- races, profession page, skill pickers
+        ///     3   bed heads a player may step onto
         ///
         /// Unlike the block format, a mismatch is not fatal in either direction: a
         /// newer shard's unknown keys are skipped by their own length byte, and a
@@ -96,7 +100,7 @@ namespace ClassicUO.Game.Data
         /// on. Whether the shard minds is the shard's own business, and it says so in
         /// the low half of key 0x0000.
         /// </summary>
-        public const byte PROTOCOL_VERSION = 2;
+        public const byte PROTOCOL_VERSION = 3;
 
         /// <summary>True once a rule block has been received this session.</summary>
         public static bool Received { get; private set; }
@@ -131,6 +135,13 @@ namespace ClassicUO.Game.Data
         /// why this rule cannot wait for login.
         /// </summary>
         public static int MaxNameLength { get; private set; } = DEFAULT_MAX_NAME_LENGTH;
+
+        /// <summary>
+        /// Whether a player on foot may step onto the head of a bed and sit up in it. A bed
+        /// is impassable in tiledata, so without this the step is refused here and the shard
+        /// never hears of it; with a shard that says nothing it stays refused.
+        /// </summary>
+        public static bool BedHeads { get; private set; }
 
         /// <summary>
         /// Ground clutter the shard draws in place of the map's own: the art id the
@@ -260,6 +271,10 @@ namespace ClassicUO.Game.Data
 
                 case KEY_RUN_MOUNT:
                     MovementSpeed.STEP_DELAY_MOUNT_RUN = Sane(value, MovementSpeed.DEFAULT_STEP_DELAY_MOUNT_RUN);
+                    break;
+
+                case KEY_BED_HEADS:
+                    BedHeads = value != 0;
                     break;
 
                 case KEY_MAX_NAME_LENGTH:
@@ -403,6 +418,8 @@ namespace ClassicUO.Game.Data
             MovementSpeed.STEP_DELAY_RUN = MovementSpeed.DEFAULT_STEP_DELAY_RUN;
             MovementSpeed.STEP_DELAY_MOUNT_WALK = MovementSpeed.DEFAULT_STEP_DELAY_MOUNT_WALK;
             MovementSpeed.STEP_DELAY_MOUNT_RUN = MovementSpeed.DEFAULT_STEP_DELAY_MOUNT_RUN;
+
+            BedHeads = false;
 
             MaxNameLength = DEFAULT_MAX_NAME_LENGTH;
 

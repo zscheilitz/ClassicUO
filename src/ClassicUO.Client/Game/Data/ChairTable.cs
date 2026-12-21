@@ -84,6 +84,30 @@ namespace ClassicUO.Game.Data
             Bed(0x0A70, 2, -10), Bed(0x0A7A, 2, -10), Bed(0x0A7C, 2, -10), Bed(0x0A84, 2, -10), Bed(0x0A8E, 2, -10)
         };
 
+        private static readonly HashSet<ushort> _bedHeads = BedHeads();
+
+        /// <summary>
+        /// The head of a bed a body can sit up in. This list and no other, whatever chair.txt
+        /// says: Pathfinder.BedStep steps onto these where the shard allows it, and the shard
+        /// has the same list.
+        /// </summary>
+        public static bool IsBedHead(ushort graphic)
+        {
+            return _bedHeads.Contains(graphic);
+        }
+
+        private static HashSet<ushort> BedHeads()
+        {
+            HashSet<ushort> heads = new HashSet<ushort>();
+
+            foreach (SittingInfoData bed in _bedSeats)
+            {
+                heads.Add(bed.Graphic);
+            }
+
+            return heads;
+        }
+
         private static SittingInfoData Bed(ushort graphic, sbyte face, sbyte offsetY)
         {
             return new SittingInfoData(graphic, face, face, face, face, offsetY, offsetY, false);

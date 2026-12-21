@@ -585,6 +585,118 @@ namespace ClassicUO.Game
             }
         }
 
+        /// <summary>How far above or below the feet a bed may stand. The shard has the same number (BedWalk.Reach).</summary>
+        private const int BED_REACH = 4;
+
+        /// <summary>
+        /// A straight step onto the head of a bed (BedHead). Auto-walk takes one only where it
+        /// was sent there: a route never goes over a bed to get to the far side.
+        /// </summary>
+        private bool BedStep(int x, int y, ref sbyte z)
+        {
+            return (!AutoWalking || x == _endPoint.X && y == _endPoint.Y) && BedHead(x, y, ref z);
+        }
+
+        /// <summary>
+        /// Whether a straight step may end on the head of a bed on this tile, and the bed's own
+        /// z, where a body is drawn sitting up in it (ChairTable). Only on a shard that says so
+        /// on its rule sheet, and by its test (BedWalk in the shard's Custom/Beds): a living
+        /// person on foot, nobody else in the bed, and room for a body over it. Everywhere else
+        /// a bed is what tiledata says it is, a thing in the way.
+        ///
+        /// A corner step onto a bed or past one stays refused, at both ends.
+        /// </summary>
+        private bool BedHead(int x, int y, ref sbyte z)
+        {
+            if (!ShardRules.BedHeads)
+            {
+                return false;
+            }
+
+            PlayerMobile player = _world.Player;
+
+            if (player.IsDead || !player.IsHuman || player.IsMounted || player.IsFlying)
+            {
+                return false;
+            }
+
+            GameObject first = _world.Map.GetTile(x, y, false);
+
+            while (first?.TPrevious != null)
+            {
+                first = first.TPrevious;
+            }
+
+            int bedZ = int.MinValue;
+
+            for (GameObject obj = first; obj != null; obj = obj.TNext)
+            {
+                if (IsBedHead(obj) && Math.Abs(obj.Z - z) <= BED_REACH)
+                {
+                    bedZ = obj.Z;
+
+                    break;
+                }
+            }
+
+            if (bedZ == int.MinValue)
+            {
+                return false;
+            }
+
+            for (GameObject obj = first; obj != null; obj = obj.TNext)
+            {
+                switch (obj)
+                {
+                    case Land _:
+                    case GameEffect _:
+                        break;
+
+                    case Mobile mobile:
+
+                        if (mobile != player && !mobile.IsDead && Math.Abs(mobile.Z - bedZ) < 10)
+                        {
+                            return false;
+                        }
+
+                        break;
+
+                    case Item item when item.IsMulti || item.IsCorpse || item.ItemData.IsInternal:
+                        break;
+
+                    default:
+
+                        if (ChairTable.IsBedHead(obj.Graphic))
+                        {
+                            break;
+                        }
+
+                        ref StaticTiles data = ref Client.Game.UO.FileManager.TileData.StaticData[obj.Graphic];
+
+                        if (data.IsImpassable || data.IsSurface)
+                        {
+                            int top = obj.Z + (data.IsBridge ? data.Height / 2 : data.Height);
+
+                            if (top > bedZ && bedZ + Constants.DEFAULT_BLOCK_HEIGHT > obj.Z)
+                            {
+                                return false;
+                            }
+                        }
+
+                        break;
+                }
+            }
+
+            z = (sbyte) bedZ;
+
+            return true;
+        }
+
+        private static bool IsBedHead(GameObject obj)
+        {
+            return obj is Static or Multi or Item { IsMulti: false, IsLocked: true } && ChairTable.IsBedHead(obj.Graphic);
+        }
+
         public bool CanWalk(ref Direction direction, ref int x, ref int y, ref sbyte z)
         {
             int newX = x;
@@ -594,7 +706,15 @@ namespace ClassicUO.Game
             GetNewXY((byte) direction, ref newX, ref newY);
             bool passed = CalculateNewZ(newX, newY, ref newZ, (byte) direction);
 
-            if ((sbyte) direction % 2 != 0)
+            if ((sbyte) direction % 2 == 0)
+            {
+                if (!passed)
+                {
+                    newZ = z;
+                    passed = BedStep(newX, newY, ref newZ);
+                }
+            }
+            else
             {
                 if (passed)
                 {
@@ -619,6 +739,17 @@ namespace ClassicUO.Game
                         newDirection = (byte) (((byte) direction + _dirOffset[i]) % 8);
                         GetNewXY(newDirection, ref newX, ref newY);
                         passed = CalculateNewZ(newX, newY, ref newZ, newDirection);
+                    }
+
+                    // No floor to slide along either: into the bed, if it is one that is in the way.
+                    for (int i = 0; i < 2 && !passed; i++)
+                    {
+                        newX = x;
+                        newY = y;
+                        newZ = z;
+                        newDirection = (byte) (((byte) direction + _dirOffset[i]) % 8);
+                        GetNewXY(newDirection, ref newX, ref newY);
+                        passed = BedStep(newX, newY, ref newZ);
                     }
                 }
             }
@@ -999,7 +1130,14 @@ namespace ClassicUO.Game
         {
             sbyte tempZ = (sbyte)z;
 
-            return !CalculateNewZ(x, y, ref tempZ, (byte)Direction.North);
+            if (CalculateNewZ(x, y, ref tempZ, (byte)Direction.North))
+            {
+                return false;
+            }
+
+            tempZ = (sbyte)z;
+
+            return !BedHead(x, y, ref tempZ);
         }
 
         public void ProcessAutoWalk()
