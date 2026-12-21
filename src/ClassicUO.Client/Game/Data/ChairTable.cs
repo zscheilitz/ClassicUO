@@ -50,6 +50,43 @@ namespace ClassicUO.Game.Data
                     Table.Add(graphic, new SittingInfoData(graphic, d1, d2, d3, d4, offsetY, mirrorOffsetY, false));
                 }
             }
+
+            // Bed heads to sit up in: merged after the file, which is written once and never
+            // again, so an install from before these shows them too. The file still wins.
+            foreach (var item in _bedSeats)
+            {
+                if (!Table.ContainsKey(item.Graphic))
+                {
+                    Table.Add(item.Graphic, item);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The bed tiles a body can sit up in, facing the foot of the bed whichever way it
+        /// stands: the head tile of a small bed, and the front head tile of a four-poster (the
+        /// back one stands behind the headboard and posts, which would hide a sitter). A server
+        /// stands a body on the tile at the bed's own z; the posted two-tile beds, the elven
+        /// beds and the bedrolls are left out.
+        /// </summary>
+        private static readonly SittingInfoData[] _bedSeats =
+        {
+            // Small beds, running south: the head on the north edge.
+            Bed(0x0A5B, 4, 2), Bed(0x0A5E, 4, 2), Bed(0x0A63, 4, 2), Bed(0x0A64, 4, 2), Bed(0x0A66, 4, 2),
+
+            // Small beds, running east: the head on the west edge.
+            Bed(0x0A5D, 2, 2), Bed(0x0A60, 2, 2), Bed(0x0A69, 2, 2), Bed(0x0A6A, 2, 2),
+
+            // Four-posters, running south.
+            Bed(0x0A81, 4, -10), Bed(0x0A82, 4, -10), Bed(0x0DB4, 4, -10),
+
+            // Four-posters, running east.
+            Bed(0x0A70, 2, -10), Bed(0x0A7A, 2, -10), Bed(0x0A7C, 2, -10), Bed(0x0A84, 2, -10), Bed(0x0A8E, 2, -10)
+        };
+
+        private static SittingInfoData Bed(ushort graphic, sbyte face, sbyte offsetY)
+        {
+            return new SittingInfoData(graphic, face, face, face, face, offsetY, offsetY, false);
         }
 
         private static readonly SittingInfoData[] _defaultTable =
