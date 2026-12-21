@@ -589,24 +589,25 @@ namespace ClassicUO.Game
         private const int BED_REACH = 4;
 
         /// <summary>
-        /// A straight step onto the head of a bed (BedHead). Auto-walk takes one only where it
+        /// A straight step onto either end of a bed (BedSeat). Auto-walk takes one only where it
         /// was sent there: a route never goes over a bed to get to the far side.
         /// </summary>
         private bool BedStep(int x, int y, ref sbyte z)
         {
-            return (!AutoWalking || x == _endPoint.X && y == _endPoint.Y) && BedHead(x, y, ref z);
+            return (!AutoWalking || x == _endPoint.X && y == _endPoint.Y) && BedSeat(x, y, ref z);
         }
 
         /// <summary>
-        /// Whether a straight step may end on the head of a bed on this tile, and the bed's own
-        /// z, where a body is drawn sitting up in it (ChairTable). Only on a shard that says so
+        /// Whether a straight step may end on a bed on this tile, and the bed's own z, where a
+        /// body is drawn sitting in it: up against the pillow at the head, on the side of the
+        /// bed at the foot (ChairTable). Only on a shard that says so, for the ends it says so of,
         /// on its rule sheet, and by its test (BedWalk in the shard's Custom/Beds): a living
         /// person on foot, nobody else in the bed, and room for a body over it. Everywhere else
         /// a bed is what tiledata says it is, a thing in the way.
         ///
         /// A corner step onto a bed or past one stays refused, at both ends.
         /// </summary>
-        private bool BedHead(int x, int y, ref sbyte z)
+        private bool BedSeat(int x, int y, ref sbyte z)
         {
             if (!ShardRules.BedHeads)
             {
@@ -631,7 +632,7 @@ namespace ClassicUO.Game
 
             for (GameObject obj = first; obj != null; obj = obj.TNext)
             {
-                if (IsBedHead(obj) && Math.Abs(obj.Z - z) <= BED_REACH)
+                if (IsBed(obj) && Math.Abs(obj.Z - z) <= BED_REACH)
                 {
                     bedZ = obj.Z;
 
@@ -666,7 +667,7 @@ namespace ClassicUO.Game
 
                     default:
 
-                        if (ChairTable.IsBedHead(obj.Graphic))
+                        if (ChairTable.IsBedHead(obj.Graphic) || ChairTable.IsBedFoot(obj.Graphic))
                         {
                             break;
                         }
@@ -692,9 +693,42 @@ namespace ClassicUO.Game
             return true;
         }
 
-        private static bool IsBedHead(GameObject obj)
+        private static bool IsBed(GameObject obj)
         {
-            return obj is Static or Multi or Item { IsMulti: false, IsLocked: true } && ChairTable.IsBedHead(obj.Graphic);
+            return obj is Static or Multi or Item { IsMulti: false, IsLocked: true }
+                && (ChairTable.IsBedHead(obj.Graphic) || ShardRules.BedFeet && ChairTable.IsBedFoot(obj.Graphic));
+        }
+
+        /// <summary>The foot end of a bed a player may sit on, on this tile at this z.</summary>
+        public bool OnBedFoot(int x, int y, int z)
+        {
+            return ShardRules.BedFeet && OnBed(x, y, z, false);
+        }
+
+        /// <summary>Either end of a bed at this z.</summary>
+        public bool OnBed(int x, int y, int z)
+        {
+            return ShardRules.BedHeads && OnBed(x, y, z, true);
+        }
+
+        private bool OnBed(int x, int y, int z, bool head)
+        {
+            GameObject obj = _world.Map.GetTile(x, y, false);
+
+            while (obj?.TPrevious != null)
+            {
+                obj = obj.TPrevious;
+            }
+
+            for (; obj != null; obj = obj.TNext)
+            {
+                if (IsBed(obj) && Math.Abs(obj.Z - z) <= 1 && (head || ChairTable.IsBedFoot(obj.Graphic)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public bool CanWalk(ref Direction direction, ref int x, ref int y, ref sbyte z)
@@ -1137,7 +1171,7 @@ namespace ClassicUO.Game
 
             tempZ = (sbyte)z;
 
-            return !BedHead(x, y, ref tempZ);
+            return !BedSeat(x, y, ref tempZ);
         }
 
         public void ProcessAutoWalk()

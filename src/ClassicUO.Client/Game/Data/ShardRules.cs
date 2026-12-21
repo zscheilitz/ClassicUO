@@ -51,7 +51,7 @@ namespace ClassicUO.Game.Data
         public const ushort KEY_WALK_MOUNT = 0x0003;
         public const ushort KEY_RUN_MOUNT = 0x0004;
 
-        /// <summary>Whether a player on foot may step onto the head of a bed: Pathfinder.BedStep.</summary>
+        /// <summary>Which ends of a bed a player on foot may step onto (0 neither, 1 the head, 2 both): Pathfinder.BedStep.</summary>
         public const ushort KEY_BED_HEADS = 0x0005;
         public const ushort KEY_MAX_NAME_LENGTH = 0x0100;
 
@@ -142,6 +142,9 @@ namespace ClassicUO.Game.Data
         /// never hears of it; with a shard that says nothing it stays refused.
         /// </summary>
         public static bool BedHeads { get; private set; }
+
+        /// <summary>The same for the foot end, where a player sits on the side of the bed (value 2 of the same rule).</summary>
+        public static bool BedFeet { get; private set; }
 
         /// <summary>
         /// Ground clutter the shard draws in place of the map's own: the art id the
@@ -275,6 +278,7 @@ namespace ClassicUO.Game.Data
 
                 case KEY_BED_HEADS:
                     BedHeads = value != 0;
+                    BedFeet = value >= 2;
                     break;
 
                 case KEY_MAX_NAME_LENGTH:
@@ -420,6 +424,7 @@ namespace ClassicUO.Game.Data
             MovementSpeed.STEP_DELAY_MOUNT_RUN = MovementSpeed.DEFAULT_STEP_DELAY_MOUNT_RUN;
 
             BedHeads = false;
+            BedFeet = false;
 
             MaxNameLength = DEFAULT_MAX_NAME_LENGTH;
 

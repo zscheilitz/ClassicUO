@@ -56,6 +56,32 @@ namespace ClassicUO.Game.GameObjects
         private Direction _serverDirection;
         private bool _serverDirectionInitialized;
 
+        // A turn owed on the foot end of a bed (Walk, ProcessBedTurn), and when; zero for none.
+        private Direction _bedTurn;
+        private long _bedTurnAt;
+
+        /// <summary>
+        /// Turn to the side of the bed the body stepped on from, once nothing further has been
+        /// asked for: an ordinary turn, sent as one, so the shard and everybody watching see it.
+        /// A player who keeps walking goes over the bed and never turns.
+        /// </summary>
+        public void ProcessBedTurn()
+        {
+            if (_bedTurnAt == 0 || Time.Ticks < _bedTurnAt)
+            {
+                return;
+            }
+
+            _bedTurnAt = 0;
+
+            GetEndPosition(out int x, out int y, out sbyte z, out _);
+
+            if (Pathfinder.OnBedFoot(x, y, z))
+            {
+                Walk(_bedTurn, false);
+            }
+        }
+
         /// <summary>
         /// Resyncs the server-tracked direction with the current visual Direction.
         /// Called after DenyWalk/resync when the server resets the player's state.
@@ -559,6 +585,8 @@ namespace ClassicUO.Game.GameObjects
                 oldDirection = (Direction) walkStep.Direction;
             }
 
+            int oldX = x;
+            int oldY = y;
             sbyte oldZ = z;
             ushort walkTime = (ushort)MovementSpeed.TurnDelay;
 
@@ -597,7 +625,9 @@ namespace ClassicUO.Game.GameObjects
 
                 if (!Pathfinder.CanWalk(ref newDir, ref newX, ref newY, ref newZ))
                 {
-                    if ((oldDirection & Direction.Mask) == newDir)
+                    // Sat on the side of a bed, a body turns only to a side it could get up from:
+                    // not to the wall the bed stands against.
+                    if ((oldDirection & Direction.Mask) == newDir || Pathfinder.OnBedFoot(x, y, z))
                     {
                         return false;
                     }
@@ -685,6 +715,16 @@ namespace ClassicUO.Game.GameObjects
 
             Walker.LastStepRequestTime = Time.Ticks + walkTime;
             GetGroupForAnimation(this, 0, true);
+
+            // Onto the side of a bed from the floor: turn round to sit facing it, a moment after
+            // the step, unless another is asked for first.
+            _bedTurnAt = 0;
+
+            if ((x != oldX || y != oldY) && Pathfinder.OnBedFoot(x, y, z) && !Pathfinder.OnBed(oldX, oldY, oldZ))
+            {
+                _bedTurn = (Direction) (((int) direction + 4) & 7);
+                _bedTurnAt = Walker.LastStepRequestTime + 50;
+            }
 
             return true;
         }

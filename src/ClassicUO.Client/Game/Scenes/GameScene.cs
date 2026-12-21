@@ -779,6 +779,11 @@ namespace ClassicUO.Game.Scenes
                 }
             }
 
+            if (_world.InGame)
+            {
+                _world.Player.ProcessBedTurn();
+            }
+
             if (
                 _followingMode && SerialHelper.IsMobile(_followingTarget) && !_world.Player.Pathfinder.AutoWalking
             )

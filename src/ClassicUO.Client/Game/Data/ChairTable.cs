@@ -51,13 +51,16 @@ namespace ClassicUO.Game.Data
                 }
             }
 
-            // Bed heads to sit up in: merged after the file, which is written once and never
-            // again, so an install from before these shows them too. The file still wins.
-            foreach (var item in _bedSeats)
+            // Beds to sit in: merged after the file, which is written once and never again, so
+            // an install from before these shows them too. The file still wins.
+            foreach (SittingInfoData[] beds in new[] { _bedSeats, _bedFeet })
             {
-                if (!Table.ContainsKey(item.Graphic))
+                foreach (var item in beds)
                 {
-                    Table.Add(item.Graphic, item);
+                    if (!Table.ContainsKey(item.Graphic))
+                    {
+                        Table.Add(item.Graphic, item);
+                    }
                 }
             }
         }
@@ -72,40 +75,85 @@ namespace ClassicUO.Game.Data
         private static readonly SittingInfoData[] _bedSeats =
         {
             // Small beds, running south: the head on the north edge.
-            Bed(0x0A5B, 4, 2), Bed(0x0A5E, 4, 2), Bed(0x0A63, 4, 2), Bed(0x0A64, 4, 2), Bed(0x0A66, 4, 2),
+            Bed(0x0A5B, 4, 6), Bed(0x0A5E, 4, 6), Bed(0x0A63, 4, 6), Bed(0x0A64, 4, 6), Bed(0x0A66, 4, 6),
 
             // Small beds, running east: the head on the west edge.
-            Bed(0x0A5D, 2, 2), Bed(0x0A60, 2, 2), Bed(0x0A69, 2, 2), Bed(0x0A6A, 2, 2),
+            Bed(0x0A5D, 2, 6), Bed(0x0A60, 2, 6), Bed(0x0A69, 2, 6), Bed(0x0A6A, 2, 6),
 
             // Four-posters, running south.
-            Bed(0x0A81, 4, -10), Bed(0x0A82, 4, -10), Bed(0x0DB4, 4, -10),
+            Bed(0x0A81, 4, -6), Bed(0x0A82, 4, -6), Bed(0x0DB4, 4, -6),
 
             // Four-posters, running east.
-            Bed(0x0A70, 2, -10), Bed(0x0A7A, 2, -10), Bed(0x0A7C, 2, -10), Bed(0x0A84, 2, -10), Bed(0x0A8E, 2, -10)
+            Bed(0x0A70, 2, -6), Bed(0x0A7A, 2, -6), Bed(0x0A7C, 2, -6), Bed(0x0A84, 2, -6), Bed(0x0A8E, 2, -6)
         };
 
-        private static readonly HashSet<ushort> _bedHeads = BedHeads();
+        /// <summary>
+        /// The foot end of a bed, sat on like a bench: over whichever side the body faces, and
+        /// never towards the pillow or the other half of a wide bed, where a body turned that
+        /// way sits over the end instead. The four directions are north, east, south, west.
+        /// </summary>
+        private static readonly SittingInfoData[] _bedFeet =
+        {
+            // Small beds, running south: the end is the south side.
+            Foot(0x0A5A, 4, 2, 4, 6, 6), Foot(0x0A5C, 4, 2, 4, 6, 6), Foot(0x0A5F, 4, 2, 4, 6, 6), Foot(0x0A65, 4, 2, 4, 6, 6), Foot(0x0A68, 4, 2, 4, 6, 6),
+
+            // Small beds, running east.
+            Foot(0x0A61, 0, 2, 4, 2, 6), Foot(0x0A62, 0, 2, 4, 2, 6), Foot(0x0A6B, 0, 2, 4, 2, 6),
+
+            // Four-posters, running south: the east half, then the west.
+            Foot(0x0A7E, 4, 2, 4, 4, -6), Foot(0x0DB0, 4, 2, 4, 4, -6),
+            Foot(0x0A7F, 4, 4, 4, 6, -6), Foot(0x0DB1, 4, 4, 4, 6, -6),
+
+            // Four-posters, running east: the south half, then the north.
+            Foot(0x0A71, 2, 2, 4, 2, -6), Foot(0x0A78, 2, 2, 4, 2, -6), Foot(0x0A86, 2, 2, 4, 2, -6), Foot(0x0A8C, 2, 2, 4, 2, -6),
+            Foot(0x0A72, 0, 2, 2, 2, -6), Foot(0x0A79, 0, 2, 2, 2, -6), Foot(0x0A87, 0, 2, 2, 2, -6), Foot(0x0A8D, 0, 2, 2, 2, -6)
+        };
+
+        private static readonly HashSet<ushort> _bedHeads = Graphics(_bedSeats);
+        private static readonly HashSet<ushort> _bedFootEnds = Graphics(_bedFeet);
 
         /// <summary>
         /// The head of a bed a body can sit up in. This list and no other, whatever chair.txt
         /// says: Pathfinder.BedStep steps onto these where the shard allows it, and the shard
-        /// has the same list.
+        /// has the same list (BedSit in its Custom/Beds).
         /// </summary>
         public static bool IsBedHead(ushort graphic)
         {
             return _bedHeads.Contains(graphic);
         }
 
-        private static HashSet<ushort> BedHeads()
+        /// <summary>The foot end of a bed a body can sit on; the shard's list is BedWalk's.</summary>
+        public static bool IsBedFoot(ushort graphic)
         {
-            HashSet<ushort> heads = new HashSet<ushort>();
+            return _bedFootEnds.Contains(graphic);
+        }
 
-            foreach (SittingInfoData bed in _bedSeats)
+        /// <summary>
+        /// The half of a four-poster whose other half is the tile in front: that half's blanket
+        /// is drawn after this one, and over the lap of a body sat here unless the body is
+        /// brought forward (MobileView). Two small beds side by side are left alone: there the
+        /// second bed's rail does stand in front of the legs.
+        /// </summary>
+        public static bool IsBedFootBehind(ushort graphic)
+        {
+            return graphic is 0x0A72 or 0x0A79 or 0x0A87 or 0x0A8D or 0x0A7F or 0x0DB1;
+        }
+
+        private static HashSet<ushort> Graphics(SittingInfoData[] seats)
+        {
+            HashSet<ushort> graphics = new HashSet<ushort>();
+
+            foreach (SittingInfoData seat in seats)
             {
-                heads.Add(bed.Graphic);
+                graphics.Add(seat.Graphic);
             }
 
-            return heads;
+            return graphics;
+        }
+
+        private static SittingInfoData Foot(ushort graphic, sbyte north, sbyte east, sbyte south, sbyte west, sbyte offsetY)
+        {
+            return new SittingInfoData(graphic, north, east, south, west, offsetY, offsetY, false);
         }
 
         private static SittingInfoData Bed(ushort graphic, sbyte face, sbyte offsetY)

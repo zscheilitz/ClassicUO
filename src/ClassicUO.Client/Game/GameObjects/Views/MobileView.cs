@@ -16,6 +16,9 @@ namespace ClassicUO.Game.GameObjects
     internal partial class Mobile
     {
         private const int SIT_OFFSET_Y = 4;
+
+        // Past the half tile a static in front is drawn at (ChunkMesh), short of a body in front.
+        private const float SIT_OVER_BED = 0.75f;
         private static EquipConvData? _equipConvData;
         private static int _characterFrameStartY;
         private static int _startCharacterWaistY;
@@ -274,6 +277,11 @@ namespace ClassicUO.Game.GameObjects
                     );
 
                     drawY += SIT_OFFSET_Y;
+
+                    if (ChairTable.IsBedFootBehind(seatData.Graphic))
+                    {
+                        depth += SIT_OVER_BED;
+                    }
 
                     if (dir == 3)
                     {
