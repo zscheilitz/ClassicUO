@@ -1,0 +1,108 @@
+# The original Ultima Online music.
+#
+# Put this file beside cuo.exe and the client uses it by itself. scripts/get-music.ps1 does
+# that and fetches the tracks. To keep it elsewhere, start the client with
+# -music_config <path to this file>.
+#
+#   dir <folder>              where tracks live, relative to this file. Repeat it to give a
+#                             search order; the first match wins. Subfolders are searched.
+#   <id> <file> [loop|once]   the track an id plays. The extension is optional and `once` is
+#                             the default. Quote a name with spaces in it.
+#   #                         a remark, to the end of the line.
+#
+# An id this file does not name keeps playing the client's own track, so a line can be
+# commented out to compare.
+#
+# The ids are the server's, from MusicName in ServUO's Server/Region.cs, and the same as
+# ClassicUO's built-in table. They are *not* the ones in a modern install's Config.txt.
+#
+# The tracks are recordings of the 1997 score on a Roland SCC-1, by the Dor Lomin Digital
+# Music Archive: https://dor-lomin.com/archive/ultima/musicarchive/uo/
+#
+# Almost nothing loops. The install's own tracks are short cells made to repeat (Britain is
+# 20 seconds); these are whole performances, three to six times longer. A theme plays when
+# you arrive somewhere, then stops. Write `loop` after one to have it repeat.
+
+dir DorLomin
+
+
+# -- old Ultima tunes ---------------------------------------------------------
+# 0 OldUlt01 is also a login id on some client versions - see the login section.
+#
+# 1 Create1 is silenced on purpose: the name matches no file. The client reads the "play a
+# sound" byte of the season packet as this music id, so every login would start here. To
+# hear it anyway, put creation-u6 in its place.
+1   deliberately-silent     once    # Create1 - see above
+# 2 DragFlit has no counterpart in the archive - left to the client's own.
+3   oldultima-lullaby2      once    # OldUlt02
+4   oldultima-u3            once    # OldUlt03
+5   oldultima-u3-2          once    # OldUlt04
+6   oldultima-stones        once    # OldUlt05
+# 7 OldUlt06 likewise unmapped.
+# 8 Stones2 is a login id too - see the login section.
+
+# -- cities and towns ---------------------------------------------------------
+9   britain                 once    # Britain1
+10  britain2-fellowship     once    # Britain2
+11  bucaneersden            once    # Bucsden
+12  jhelom                  once    # Jhelom
+13  castlebritish           once    # LBCastle - Lord British's, not Blackthorn's
+14  linelle                 once    # Linelle
+15  magincia                once    # Magincia
+16  minoc                   once    # Minoc
+17  ocllo                   once    # Ocllo
+18  samlethe                once    # Samlethe
+19  serpents                once    # Serpents
+20  skarabrae               once    # Skarabra
+21  trinsic                 once    # Trinsic
+22  vesper                  once    # Vesper
+23  wind                    once    # Wind
+24  yew                     once    # Yew
+44  lordblackthornescastle  once    # BTCastle - Blackthorn's
+45  nujelm                  once    # Nujelm
+47  cove                    once    # Cove
+48  moonglow                once    # Moonglow
+
+# -- countryside, dungeons and interiors --------------------------------------
+25  cave                    once    # Cave01
+26  dungeon                 once    # Dungeon9
+27  forest                  once    # Forest_a
+28  town                    once    # InTown01
+29  jungle                  once    # Jungle_a
+30  mountain                once    # Mountn_a
+31  plains                  once    # Plains_a
+32  sailing                 once    # Sailing
+33  swamp                   once    # Swamp_a
+34  tavern                  once    # Tavern01
+35  tavern2                 once    # Tavern02
+36  tavern3                 once    # Tavern03
+37  tavern4                 once    # Tavern04
+46  dungeon2                once    # Dungeon2
+
+# -- things that happen to you ------------------------------------------------
+38  combat                  once    # Combat1
+39  combat2                 once    # Combat2
+40  combat3                 once    # Combat3
+41  approach                once    # Approach
+42  death                   once    # Death
+43  victory                 once    # Victory
+
+
+# -- the login screen ---------------------------------------------------------
+# Not sent by the server: the client picks the id by its version. 78 from 7.0 on, 0 for 4.0
+# to 6.x, 8 before that. It loops because nothing else will ever replace it.
+78  stones                  loop    # LoginLoop on 7.0+
+0   oldultima-lullaby       once    # what 4.0-6.x asks for instead; see above
+8   stones                  loop    # what pre-4.0 asks for; the same tune, looping
+
+
+# -- spare -------------------------------------------------------------------
+# In the archive, with no id of their own. Any id up to 65534 will do, if your shard sends it.
+#
+# 200 jungle2      once   # Jungle (II)
+# 201 plains2      once   # Plains (II)
+# 202 swamp2       once   # Swamp (II)
+# 203 wind2        once   # Wind (II)
+# 204 magincia-u8  once   # Magincia, from U8
+# 205 town2-u8     once   # Town (II), from U8
+# 206 death2-u8    once   # Death (II), from U8
